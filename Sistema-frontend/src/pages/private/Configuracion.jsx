@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     Settings, Sun, Moon, Bell, Layers, Plus, Edit, Trash2,
-    Upload, X, Check, AlertCircle, RefreshCw, FileText, ChevronDown, ChevronUp
+    Upload, X, Check, AlertCircle, RefreshCw, FileText, ChevronDown, ChevronUp,
+    Download, Database, Clock, Shield, Trash
 } from '../../components/icons/Icons';
 import Card from '../../components/ui/Card';
 import { useTheme } from '../../context/ThemeContext';
 import tipoViviendaService from '../../services/tipoViviendaService';
 import api from '../../services/api';
+import BackupsPanel from '../../components/configuracion/BackupsPanel';
+import LogsSistemaPanel from '../../components/configuracion/LogsSistemaPanel';
+import toast from 'react-hot-toast';
 
 /* ── Modal glass para crear / editar tipología ─────────────────────────── */
 const ESTADO_LABELS = { activo: 'Activo', inactivo: 'Inactivo' };
@@ -728,6 +732,8 @@ const Configuracion = () => {
                         </div>
                     )}
                 </div>
+                <BackupsPanel />
+                <LogsSistemaPanel />
             </div>
 
             {/* ── Modal nueva/editar plantilla ── */}

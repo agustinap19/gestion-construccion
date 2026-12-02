@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import BotonExportar from '../../../components/ui/BotonExportar';
+import MapLocationPicker from '../../../components/ui/MapLocationPicker';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import beneficiarioService from '../../../services/beneficiarioService';
@@ -739,11 +740,21 @@ function FormularioBeneficiario({ proyectoId, beneficiario, tipologias, onClose,
                                         <p className="text-slate-500 text-xs mt-1 mb-2">
                                             GMS: {decimalAGms(form.latitud_terreno)} {Number(form.latitud_terreno) >= 0 ? 'N' : 'S'}, {decimalAGms(form.longitud_terreno)} {Number(form.longitud_terreno) >= 0 ? 'E' : 'W'}
                                         </p>
-                                        <div className="mt-2" style={{ border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', overflow: 'hidden' }}>
-                                            <MapaCoords lat={parseFloat(form.latitud_terreno)} lng={parseFloat(form.longitud_terreno)} nombre="Ubicación registrada" />
-                                        </div>
                                     </>
                                 )}
+                                <p className="text-slate-400 text-xs mt-2">
+                                    Haz clic en el mapa para ubicar el terreno o arrastra el marcador para ajustar la ubicación.
+                                </p>
+                                <MapLocationPicker
+                                    latitud={form.latitud_terreno}
+                                    longitud={form.longitud_terreno}
+                                    onChange={(lat, lng) => {
+                                        setForm(f => ({ ...f, latitud_terreno: lat, longitud_terreno: lng }));
+                                        setGmsLat(`${decimalAGms(lat)} ${lat >= 0 ? 'N' : 'S'}`);
+                                        setGmsLng(`${decimalAGms(lng)} ${lng >= 0 ? 'E' : 'W'}`);
+                                        setErrors(e => { const n = { ...e }; delete n.coordenadas; return n; });
+                                    }}
+                                />
                             </div>
 
                             {/* Documento propiedad */}

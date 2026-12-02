@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import React, { useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -29,34 +29,39 @@ function LocationMarker({ position, setPosition }) {
     });
 
     return position === null ? null : (
-        <Marker position={position}></Marker>
+        <Marker position={position} draggable eventHandlers={{
+            dragend(e) { setPosition(e.target.getLatLng()); },
+        }} />
     );
 }
 
 const tieneCoordsValidas = (lat, lng) => {
     const la = parseFloat(lat);
     const ln = parseFloat(lng);
-    return !isNaN(la) && !isNaN(ln);
+    return Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180;
 };
+
+function SyncMapPosition({ lat, lng }) {
+    const map = useMap();
+    useEffect(() => {
+        if (lat != null && lng != null) map.setView([lat, lng], Math.max(map.getZoom(), 16));
+    }, [map, lat, lng]);
+    useEffect(() => {
+        const observer = new ResizeObserver(() => map.invalidateSize());
+        observer.observe(map.getContainer());
+        return () => observer.disconnect();
+    }, [map]);
+    return null;
+}
 
 export default function MapLocationPicker({ latitud, longitud, onChange }) {
     // Default to Cochabamba roughly if no coords
     const initialPos = tieneCoordsValidas(latitud, longitud) ? { lat: parseFloat(latitud), lng: parseFloat(longitud) } : { lat: -17.3960, lng: -66.1534 };
 
-    const [position, setPosition] = useState(initialPos);
-
-    useEffect(() => {
-        if (position && (position.lat !== parseFloat(latitud) || position.lng !== parseFloat(longitud))) {
-            onChange(position.lat, position.lng);
-        }
-    }, [position]);
-
-    // If external lat/lng changes via the "Usar mi ubicación actual" button, update the map
-    useEffect(() => {
-        if (tieneCoordsValidas(latitud, longitud)) {
-            setPosition({ lat: parseFloat(latitud), lng: parseFloat(longitud) });
-        }
-    }, [latitud, longitud]);
+    const position = tieneCoordsValidas(latitud, longitud) ? initialPos : null;
+    const setPosition = ({ lat, lng }) => onChange(
+        Number(lat.toFixed(7)), Number(L.Util.wrapNum(lng, [-180, 180]).toFixed(7))
+    );
 
     return (
         <div className="w-full h-64 rounded-xl overflow-hidden border border-white/10 shadow-inner mt-4 z-0">
@@ -67,10 +72,11 @@ export default function MapLocationPicker({ latitud, longitud, onChange }) {
                 scrollWheelZoom={true}
             >
                 <TileLayer
-                    url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
                 />
                 <LocationMarker position={position} setPosition={setPosition} />
+                <SyncMapPosition lat={position?.lat} lng={position?.lng} />
             </MapContainer>
         </div>
     );

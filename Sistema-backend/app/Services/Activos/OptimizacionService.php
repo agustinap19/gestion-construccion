@@ -17,7 +17,12 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class OptimizacionService
 {
-    private $pythonApiUrl = 'http://127.0.0.1:8002';
+    private $pythonApiUrl;
+
+    public function __construct()
+    {
+        $this->pythonApiUrl = rtrim(config('services.optimization.url'), '/');
+    }
 
     public function optimizarProyectos(array $payload)
     {

@@ -30,6 +30,10 @@ return [
     */
 
     'connections' => [
+        'backups' => [
+            'driver' => 'database', 'connection' => null, 'table' => 'jobs',
+            'queue' => 'backups', 'retry_after' => 1800, 'after_commit' => true,
+        ],
 
         'sync' => [
             'driver' => 'sync',
@@ -84,6 +88,10 @@ return [
         'failover' => [
             'driver' => 'failover',
             'connections' => [
+        'backups' => [
+            'driver' => 'database', 'connection' => null, 'table' => 'jobs',
+            'queue' => 'backups', 'retry_after' => 1800, 'after_commit' => true,
+        ],
                 'database',
                 'deferred',
             ],

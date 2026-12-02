@@ -52,6 +52,12 @@ return [
 
     'channels' => [
 
+        'sistema' => [
+            'driver' => 'custom',
+            'via' => \App\Logging\SistemaLogger::class,
+            'path' => storage_path('logs/sistema.log'),
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),

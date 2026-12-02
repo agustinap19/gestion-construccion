@@ -80,6 +80,20 @@ class AuthService
             ];
         }
 
+        if (!config('auth.two_factor_enabled', true)) {
+            $this->auditoria->registrarIntento($email, true, '2fa_desactivado', $request);
+            $token = $user->createToken('auth_token', ['*'], now()->addHours(8))->plainTextToken;
+            $user->load('rol');
+
+            return [
+                'tipo_respuesta'        => 'login_exitoso',
+                'token'                 => $token,
+                'usuario'               => $user,
+                'permisos'              => $user->getPermisos(),
+                'debe_cambiar_password' => false,
+            ];
+        }
+
         if ($this->dispositivoService->esDispositivoConfiable($user->id, $fingerprint)) {
             $this->dispositivoService->actualizarUltimoUso($user->id, $fingerprint);
             $this->auditoria->registrarIntento($email, true, null, $request);

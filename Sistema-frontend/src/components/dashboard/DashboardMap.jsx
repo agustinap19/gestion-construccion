@@ -45,8 +45,8 @@ const DashboardMap = ({ data = [] }) => {
     }, [data]);
 
     // Capas de mapas premium
-    const lightMapUrl = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-    const darkMapUrl = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+    const lightMapUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    const darkMapUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
     return (
         <Card className="flex flex-col p-0 overflow-hidden relative border-none shadow-xl" style={{ height: '450px' }}>
@@ -73,7 +73,7 @@ const DashboardMap = ({ data = [] }) => {
                     <TileLayer
                         key={isDarkMode ? 'dark' : 'light'} // Fuerza re-render al cambiar tema
                         url={isDarkMode ? darkMapUrl : lightMapUrl}
-                        attribution='&copy; CARTO'
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     />
                     
                     {markers.map((marker) => (

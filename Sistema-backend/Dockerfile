@@ -10,7 +10,7 @@ RUN apk add --no-cache \
     unzip \
     curl
 
-RUN docker-php-ext-install pdo pdo_mysql gd zip bcmath
+RUN docker-php-ext-install pdo pdo_mysql gd zip bcmath pcntl
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

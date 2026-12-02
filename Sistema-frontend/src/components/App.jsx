@@ -166,11 +166,19 @@ const App = () => (
                         <Toaster
                             position="top-right"
                             toastOptions={{
-                                className: 'dark:bg-slate-800 dark:text-white bg-white text-slate-900 border border-slate-200 dark:border-slate-700',
+                                className: 'app-toast-glass',
                                 style: {
-                                    background: 'transparent',
-                                    color: 'inherit',
-                                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
+                                    background: 'var(--toast-glass-background)',
+                                    color: 'var(--toast-glass-text)',
+                                    border: '1px solid var(--toast-glass-border)',
+                                    boxShadow: 'var(--toast-glass-shadow)',
+                                    backdropFilter: 'blur(24px) saturate(160%)',
+                                    WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+                                    borderRadius: '16px',
+                                    padding: '14px 18px',
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                    lineHeight: 1.5,
                                 },
                             }}
                         />

@@ -4,6 +4,8 @@ use App\Models\User;
 
 return [
 
+    'two_factor_enabled' => (bool) env('AUTH_TWO_FACTOR_ENABLED', true),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults

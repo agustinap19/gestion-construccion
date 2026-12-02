@@ -579,6 +579,16 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::put('/', [ConfiguracionOptimizacionController::class, 'update']);
         });
 
+        // ── Backups del sistema ───────────────────────────────────────────
+        Route::get('/logs-sistema', [\App\Http\Controllers\Api\LogSistemaController::class, 'index']);
+
+        Route::prefix('backups')->middleware(\App\Http\Middleware\AutorizarBackups::class)->group(function () {
+            Route::get('/',         [\App\Http\Controllers\Api\BackupController::class, 'index']);
+            Route::post('/',        [\App\Http\Controllers\Api\BackupController::class, 'store'])->middleware('throttle:3,1');
+            Route::get('/{id}/descargar', [\App\Http\Controllers\Api\BackupController::class, 'descargar']);
+            Route::delete('/{id}',  [\App\Http\Controllers\Api\BackupController::class, 'destroy']);
+        });
+
     }); // fin ForzarCambioPassword
 }); // fin auth:sanctum
 

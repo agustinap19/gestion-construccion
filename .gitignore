@@ -41,3 +41,13 @@ npm-debug.log*
 
 # ── App móvil (carpeta temporal, NO versionar) ─────────
 app-ConstructoraCAKANAGF/
+
+Sistema-optimizacion/.env
+Sistema-optimizacion/venv/
+**/__pycache__/
+**/.pytest_cache/
+
+.runtime/
+
+Sistema-backend/storage/app/backups/
+Sistema-backend/.phpunit.result.cache

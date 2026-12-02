@@ -2,6 +2,10 @@
 
 return [
 
+    'optimization' => [
+        'url' => env('OPTIMIZATION_API_URL', 'http://127.0.0.1:8002'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

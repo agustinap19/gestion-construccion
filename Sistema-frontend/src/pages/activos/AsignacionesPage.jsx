@@ -135,7 +135,7 @@ export default function AsignacionesPage() {
                         <Button onClick={() => setModalNueva(true)} startIcon={<Plus className="w-4 h-4" />}>
                             Nueva asignación
                         </Button>
-                    )}
+                   )}
                 </div>
             </div>
 
@@ -238,12 +238,12 @@ export default function AsignacionesPage() {
                                                     <Home className="w-3 h-3" />
                                                     Distribuir entre viviendas
                                                 </button>
-                                            )}
+                                           )}
                                         </motion.div>
                                     );
                                 })}
                             </AnimatePresence>
-                        )}
+                       )}
                     </div>
                 </div>
             </div>
@@ -281,17 +281,16 @@ export default function AsignacionesPage() {
                     })}
                 </div>
             )}
-            )}
 
             {/* Modales y Drawers */}
             <AnimatePresence>
                 {modalNueva && activo && (
                     <NuevaAsignacionModal activo={activo} onClose={() => setModalNueva(false)} onCreado={handleCreado} />
-                )}
+               )}
                 {drawerAsignacion && (
                     <AsignacionDrawer asignacion={drawerAsignacion} onClose={() => setDrawerAsignacion(null)}
                         onUpdated={() => { setDrawerAsignacion(null); cargar(); }} />
-                )}
+               )}
             </AnimatePresence>
         </div>
     );

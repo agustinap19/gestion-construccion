@@ -4,6 +4,25 @@
 @source './**/*.jsx';
 @source './**/*.js';
 
+/* Readable glass notifications in both application themes. */
+:root {
+    --toast-glass-background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(235, 242, 250, 0.92));
+    --toast-glass-text: #0f172a;
+    --toast-glass-border: rgba(148, 163, 184, 0.45);
+    --toast-glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root.dark {
+    --toast-glass-background: linear-gradient(135deg, rgba(39, 54, 75, 0.96), rgba(15, 23, 42, 0.94));
+    --toast-glass-text: #f8fafc;
+    --toast-glass-border: rgba(203, 213, 225, 0.25);
+    --toast-glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.app-toast-glass {
+    overflow-wrap: anywhere;
+}
+
 @theme {
     --font-sans: 'Inter', 'Poppins', ui-sans-serif, system-ui, sans-serif;
 
