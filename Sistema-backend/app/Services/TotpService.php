@@ -2,8 +2,12 @@
 
 namespace App\Services;
 
-use PragmaRX\Google2FA\Google2FA;
 use App\Models\User;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
+use PragmaRX\Google2FA\Google2FA;
 
 class TotpService
 {
@@ -26,6 +30,14 @@ class TotpService
             $user->email,
             $secreto
         );
+    }
+
+    /** QR en SVG codificado en base64, listo para <img src="data:image/svg+xml;base64,..."> */
+    public function generarQrSvg(User $user, string $secreto): string
+    {
+        $writer = new Writer(new ImageRenderer(new RendererStyle(200), new SvgImageBackEnd()));
+
+        return base64_encode($writer->writeString($this->generarQrUrl($user, $secreto)));
     }
 
     public function verificarCodigo(string $secreto, string $codigo): bool

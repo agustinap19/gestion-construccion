@@ -43,7 +43,7 @@ class CargaAlmacenTest extends TestCase
         ]);
     }
 
-    private function crearProyecto(string $categoria = 'social', User $user = null): Proyecto
+    private function crearProyecto(string $categoria = 'social', ?User $user = null): Proyecto
     {
         return Proyecto::create([
             'codigo' => 'PRJ-' . uniqid(), 'nombre' => 'Proyecto ' . $categoria,

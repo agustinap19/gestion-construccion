@@ -3,16 +3,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Gestión Construcción - React</title>
-    
-    <!-- Vite React Refresh (Required for React Fast Refresh) -->
-    @viteReactRefresh
-    
-    <!-- Configuración para Vite con React y Tailwind -->
-    @vite(['resources/css/app.css', 'resources/js/app.jsx'])
+    <title>{{ config('app.name') }} — API</title>
+    <style>
+        body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f3f4f6; color: #1f2937; }
+        main { text-align: center; padding: 2rem; }
+        a { color: #2563eb; }
+    </style>
 </head>
-<body class="antialiased bg-gray-100">
-    <!-- Contenedor principal de React -->
-    <div id="app"></div>
+<body>
+    <main>
+        <h1>{{ config('app.name') }}</h1>
+        <p>Este es el servidor de la API. La aplicación web está en
+            <a href="{{ config('app.frontend_url') }}">{{ config('app.frontend_url') }}</a>.</p>
+    </main>
 </body>
 </html>

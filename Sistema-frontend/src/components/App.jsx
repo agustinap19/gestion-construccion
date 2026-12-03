@@ -51,6 +51,18 @@ import CrearPersonal from '../pages/admin/personal/CrearPersonal';
 import EditarPersonal from '../pages/admin/personal/EditarPersonal';
 
 // Proyectos
+import ListaClientes from '../pages/admin/clientes/ListaClientes';
+import CrearCliente from '../pages/admin/clientes/CrearCliente';
+import DetalleCliente from '../pages/admin/clientes/DetalleCliente';
+import EditarCliente from '../pages/admin/clientes/EditarCliente';
+import ListaEntidadesEstatales from '../pages/admin/entidades/ListaEntidadesEstatales';
+import CrearEntidadEstatal from '../pages/admin/entidades/CrearEntidadEstatal';
+import DetalleEntidadEstatal from '../pages/admin/entidades/DetalleEntidadEstatal';
+import EditarEntidadEstatal from '../pages/admin/entidades/EditarEntidadEstatal';
+import ListaBeneficiarios from '../pages/admin/beneficiarios/ListaBeneficiarios';
+import CrearBeneficiario from '../pages/admin/beneficiarios/CrearBeneficiario';
+import DetalleBeneficiario from '../pages/admin/beneficiarios/DetalleBeneficiario';
+import EditarBeneficiario from '../pages/admin/beneficiarios/EditarBeneficiario';
 import ListaProyectos from '../pages/admin/proyectos/ListaProyectos';
 import CrearProyecto from '../pages/admin/proyectos/CrearProyecto';
 import DetalleProyecto from '../pages/admin/proyectos/DetalleProyecto';
@@ -137,6 +149,21 @@ const AppContent = () => {
                     <Route path="/dashboard/activos/:id" element={<Navigate to="asignaciones" replace />} />
                     <Route path="/dashboard/activos/:id/asignaciones" element={<AsignacionesPage />} />
                     <Route path="/dashboard/activos/:id/prestamos-sociales" element={<FlujoPrestamosPage />} />
+
+                    <Route path="/dashboard/clientes" element={<ListaClientes />} />
+                    <Route path="/dashboard/clientes/crear" element={<CrearCliente />} />
+                    <Route path="/dashboard/clientes/:id" element={<DetalleCliente />} />
+                    <Route path="/dashboard/clientes/:id/editar" element={<EditarCliente />} />
+
+                    <Route path="/dashboard/entidades-estatales" element={<ListaEntidadesEstatales />} />
+                    <Route path="/dashboard/entidades-estatales/crear" element={<CrearEntidadEstatal />} />
+                    <Route path="/dashboard/entidades-estatales/:id" element={<DetalleEntidadEstatal />} />
+                    <Route path="/dashboard/entidades-estatales/:id/editar" element={<EditarEntidadEstatal />} />
+
+                    <Route path="/dashboard/beneficiarios" element={<ListaBeneficiarios />} />
+                    <Route path="/dashboard/beneficiarios/crear" element={<CrearBeneficiario />} />
+                    <Route path="/dashboard/beneficiarios/:id" element={<DetalleBeneficiario />} />
+                    <Route path="/dashboard/beneficiarios/:id/editar" element={<EditarBeneficiario />} />
 
                     <Route path="/dashboard/proyectos" element={<ListaProyectos />} />
                     <Route path="/dashboard/proyectos/crear" element={<CrearProyecto />} />

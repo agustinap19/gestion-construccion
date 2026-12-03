@@ -10,6 +10,8 @@ use App\Models\Almacen;
 use App\Models\Activo;
 use App\Models\AsignacionActivo;
 use App\Models\Vivienda;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -95,26 +97,77 @@ class DashboardController extends Controller
                                     ->whereIn('estado', ['en_ejecucion', 'adjudicado', 'pausado'])
                                     ->get(['id', 'nombre', 'estado', 'avance_fisico', 'latitud', 'longitud']),
                 'proyectos_recientes' => $proyectosRecientes,
-                'tendencia_financiera' => $this->generarTendenciaSimulada()
+                'proximos_eventos' => $this->proximosEventos(),
             ]
         ]);
     }
 
-    private function generarTendenciaSimulada()
+    /**
+     * Eventos reales de los próximos 30 días (y los vencidos de los últimos 30 que siguen abiertos):
+     * fin de fases y obras, cobros pendientes, mantenimientos programados y devoluciones de activos.
+     */
+    private function proximosEventos(int $limite = 10): array
     {
-        // En una app real, esto vendría de movimientos históricos
-        $meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-        $datos = [];
-        $mesActual = (int) date('n');
-        
-        for ($i = max(0, $mesActual - 6); $i < $mesActual; $i++) {
-            $datos[] = [
-                'mes' => $meses[$i],
-                'planificado' => rand(100000, 500000),
-                'ejecutado' => rand(90000, 520000)
-            ];
-        }
-        
-        return $datos;
+        $hoy   = Carbon::today();
+        $desde = $hoy->copy()->subDays(30)->toDateString();
+        $hasta = $hoy->copy()->addDays(30)->toDateString();
+        $eventos = collect();
+
+        $eventos = $eventos->merge(
+            DB::table('fases_proyecto as f')
+                ->join('proyectos as p', 'p.id', '=', 'f.proyecto_id')
+                ->whereNull('f.deleted_at')->whereNull('p.deleted_at')
+                ->whereIn('f.estado', ['pendiente', 'en_progreso'])
+                ->whereBetween('f.fecha_fin_planificada', [$desde, $hasta])
+                ->get(['f.fecha_fin_planificada as fecha', 'f.nombre', 'p.nombre as proyecto', 'p.id as proyecto_id'])
+                ->map(fn ($r) => ['categoria' => 'fase', 'titulo' => "Fin planificado de la fase {$r->nombre}", 'detalle' => $r->proyecto, 'fecha' => $r->fecha, 'proyecto_id' => $r->proyecto_id])
+        );
+
+        $eventos = $eventos->merge(
+            DB::table('proyectos')
+                ->whereNull('deleted_at')
+                ->whereIn('estado', ['adjudicado', 'en_ejecucion', 'pausado'])
+                ->whereBetween('fecha_fin_planificada', [$desde, $hasta])
+                ->get(['fecha_fin_planificada as fecha', 'nombre', 'id'])
+                ->map(fn ($r) => ['categoria' => 'proyecto', 'titulo' => 'Fin de obra planificado', 'detalle' => $r->nombre, 'fecha' => $r->fecha, 'proyecto_id' => $r->id])
+        );
+
+        $eventos = $eventos->merge(
+            DB::table('hitos_cobro_proyecto as h')
+                ->join('proyectos as p', 'p.id', '=', 'h.proyecto_id')
+                ->whereNull('h.deleted_at')->whereNull('p.deleted_at')
+                ->whereIn('h.estado', ['planificado', 'listo_para_cobro'])
+                ->whereBetween('h.fecha_planificada', [$desde, $hasta])
+                ->get(['h.fecha_planificada as fecha', 'h.nombre', 'h.estado', 'p.nombre as proyecto', 'p.id as proyecto_id'])
+                ->map(fn ($r) => ['categoria' => $r->estado === 'listo_para_cobro' ? 'cobro_listo' : 'cobro', 'titulo' => "Cobro: {$r->nombre}", 'detalle' => $r->proyecto, 'fecha' => $r->fecha, 'proyecto_id' => $r->proyecto_id])
+        );
+
+        $eventos = $eventos->merge(
+            DB::table('mantenimientos_activo as m')
+                ->join('activos as a', 'a.id', '=', 'm.activo_id')
+                ->whereNull('a.deleted_at')
+                ->whereIn('m.estado', ['programado', 'vencido'])
+                ->whereBetween('m.fecha_programada', [$desde, $hasta])
+                ->get(['m.fecha_programada as fecha', 'm.tipo', 'a.nombre', 'a.codigo'])
+                ->map(fn ($r) => ['categoria' => 'mantenimiento', 'titulo' => "Mantenimiento {$r->tipo}", 'detalle' => "{$r->codigo} · {$r->nombre}", 'fecha' => $r->fecha, 'proyecto_id' => null])
+        );
+
+        $eventos = $eventos->merge(
+            DB::table('actas_entrega_activo as ae')
+                ->join('activos as a', 'a.id', '=', 'ae.activo_id')
+                ->whereNull('a.deleted_at')
+                ->where('ae.estado', 'entregada')
+                ->whereNull('ae.fecha_devolucion_real')
+                ->whereBetween('ae.fecha_devolucion_estimada', [$desde, $hasta])
+                ->get(['ae.fecha_devolucion_estimada as fecha', 'a.nombre', 'a.codigo'])
+                ->map(fn ($r) => ['categoria' => 'devolucion', 'titulo' => 'Devolución de activo', 'detalle' => "{$r->codigo} · {$r->nombre}", 'fecha' => $r->fecha, 'proyecto_id' => null])
+        );
+
+        return $eventos
+            ->map(fn ($e) => $e + ['vencido' => Carbon::parse($e['fecha'])->lt($hoy)])
+            ->sortBy('fecha')
+            ->take($limite)
+            ->values()
+            ->all();
     }
 }

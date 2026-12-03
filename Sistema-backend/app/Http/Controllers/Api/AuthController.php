@@ -60,17 +60,40 @@ class AuthController extends Controller
         }
     }
 
-    public function continuarSinCodigo(Request $request): JsonResponse
+    public function iniciarConfiguracionTotp(Request $request): JsonResponse
+    {
+        $request->validate(['token_temporal' => ['required', 'string']]);
+
+        try {
+            $data = $this->authService->iniciarConfiguracionTotp($request->token_temporal);
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Escanea el código QR con tu app autenticadora.',
+                'data'    => $data,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+                'data'    => null,
+            ], 400);
+        }
+    }
+
+    public function confirmarConfiguracionTotp(Request $request): JsonResponse
     {
         $request->validate([
             'token_temporal'      => ['required', 'string'],
+            'codigo'              => ['required', 'digits:6'],
             'confiar_dispositivo' => ['boolean'],
             'fingerprint'         => ['nullable', 'string', 'max:128'],
         ]);
 
         try {
-            $data = $this->authService->continuarSinCodigo(
+            $data = $this->authService->confirmarConfiguracionTotp(
                 $request->token_temporal,
+                $request->codigo,
                 (bool) ($request->confiar_dispositivo ?? false),
                 $request->fingerprint ?? '',
                 $request
@@ -78,7 +101,7 @@ class AuthController extends Controller
 
             return response()->json([
                 'status'  => 'success',
-                'message' => 'Acceso concedido.',
+                'message' => 'Autenticador configurado.',
                 'data'    => $data,
             ], 200);
         } catch (\Exception $e) {

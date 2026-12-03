@@ -34,7 +34,7 @@ class ProyectosCascadaTest extends TestCase
         );
     }
 
-    private function usuario(Rol $rol = null, bool $esAdmin = true): User
+    private function usuario(?Rol $rol = null, bool $esAdmin = true): User
     {
         $rol ??= $this->rolGerente();
         return User::create([

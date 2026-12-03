@@ -5,12 +5,19 @@ RUN apk add --no-cache \
     supervisor \
     mariadb-client \
     libpng-dev \
+    libjpeg-turbo-dev \
+    libwebp-dev \
+    freetype-dev \
     libzip-dev \
     zip \
     unzip \
     curl
 
-RUN docker-php-ext-install pdo pdo_mysql gd zip bcmath pcntl
+RUN docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
+    && docker-php-ext-install pdo pdo_mysql gd zip bcmath pcntl
+
+# Límites para subir fotos y PDFs (las reglas de validación permiten hasta 10 MB por archivo)
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -34,4 +41,4 @@ RUN mkdir -p /var/log/supervisor
 
 EXPOSE 8000
 
-CMD ["/bin/sh", "-c", "php artisan config:cache && php artisan migrate --force && /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf"]
+CMD ["/bin/sh", "-c", "php artisan storage:link --force && php artisan config:cache && php artisan migrate --force && /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf"]

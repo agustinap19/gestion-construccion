@@ -4,7 +4,6 @@ import { Home, HardHat, Package, Truck, AlertTriangle, TrendingUp } from 'lucide
 
 import PageHeader from '../../components/layout/PageHeader';
 import KpiCard from '../../components/dashboard/KpiCard';
-import AvanceChart from '../../components/dashboard/AvanceChart';
 import ProyectosPieChart from '../../components/dashboard/ProyectosPieChart';
 import ActivosPieChart from '../../components/dashboard/ActivosPieChart';
 import DashboardMap from '../../components/dashboard/DashboardMap';
@@ -37,7 +36,7 @@ const Dashboard = () => {
         );
     }
 
-    const { kpis, tendencia_financiera, charts } = stats || {};
+    const { kpis, charts, proximos_eventos } = stats || {};
 
     return (
         <div className="animate-fade-in space-y-6">
@@ -86,23 +85,14 @@ const Dashboard = () => {
                 />
             </div>
 
-            {/* 2. Tendencia Financiera (Ocupa 2/3) y Eventos (Ocupa 1/3) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
-                    <AvanceChart data={tendencia_financiera || []} />
-                </div>
-                <div className="lg:col-span-1">
-                    <EventosTimeline />
-                </div>
-            </div>
-
-            {/* 3. Gráficos de Torta Estadísticos */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* 2. Distribución y próximos eventos (todo calculado desde la base) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <ProyectosPieChart data={charts?.proyectos_pie || []} />
                 <ActivosPieChart data={charts?.activos_pie || []} />
+                <EventosTimeline eventos={proximos_eventos || []} />
             </div>
 
-            {/* 4. Mapa */}
+            {/* 3. Mapa */}
             <div className="w-full">
                 <DashboardMap data={stats?.map_markers || []} />
             </div>

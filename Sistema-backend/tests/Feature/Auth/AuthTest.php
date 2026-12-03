@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -28,10 +29,18 @@ class AuthTest extends TestCase
         ]);
     }
 
+    private const SECRETO = 'JBSWY3DPEHPK3PXP';
+
+    private function codigoActual(string $secreto = self::SECRETO): string
+    {
+        return (new Google2FA())->getCurrentOtp($secreto);
+    }
+
+    /** Por defecto el usuario ya tiene su autenticador configurado. */
     private function crearUsuario(array $attrs = []): User
     {
         $rol = $this->crearRol();
-        return User::create(array_merge([
+        $user = User::create(array_merge([
             'nombre'                => 'Test',
             'apellido_paterno'      => 'Usuario',
             'email'                 => 'test@cakanagf.com',
@@ -41,6 +50,15 @@ class AuthTest extends TestCase
             'debe_cambiar_password' => false,
             'intentos_fallidos'     => 0,
         ], $attrs));
+
+        // totp_* no es asignable en masa: se fija aparte
+        $user->forceFill([
+            'totp_secret'      => array_key_exists('totp_secret', $attrs) ? $attrs['totp_secret'] : self::SECRETO,
+            'totp_activo'      => $attrs['totp_activo'] ?? true,
+            'totp_activado_en' => now(),
+        ])->save();
+
+        return $user;
     }
 
     private function registrarDispositivo(User $user, string $fingerprint): void
@@ -86,7 +104,7 @@ class AuthTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.tipo_respuesta', 'requiere_2fa')
-            ->assertJsonStructure(['data' => ['token_temporal', 'email_destino']]);
+            ->assertJsonStructure(['data' => ['token_temporal']]);
 
         $this->assertArrayNotHasKey('token', $response->json('data') ?? []);
     }
@@ -100,14 +118,11 @@ class AuthTest extends TestCase
         $loginResp->assertOk();
         $tokenTemporal = $loginResp->json('data.token_temporal');
 
-        $otp = CodigoOtp::where('usuario_id', $user->id)->latest()->first();
-        $this->assertNotNull($otp);
-
-        CodigoOtp::where('id', $otp->id)->update(['codigo' => Hash::make('123456')]);
+        $this->assertNotNull(CodigoOtp::where('usuario_id', $user->id)->latest()->first());
 
         $response = $this->postJson('/api/2fa/verificar-otp', [
             'token_temporal'      => $tokenTemporal,
-            'codigo'              => '123456',
+            'codigo'              => $this->codigoActual(),
             'confiar_dispositivo' => false,
             'fingerprint'         => 'fp-device-new',
         ]);
@@ -126,12 +141,9 @@ class AuthTest extends TestCase
         $loginResp->assertOk();
         $tokenTemporal = $loginResp->json('data.token_temporal');
 
-        CodigoOtp::where('usuario_id', $user->id)->latest()
-            ->update(['codigo' => Hash::make('654321')]);
-
         $this->postJson('/api/2fa/verificar-otp', [
             'token_temporal'      => $tokenTemporal,
-            'codigo'              => '654321',
+            'codigo'              => $this->codigoActual(),
             'confiar_dispositivo' => true,
             'fingerprint'         => 'fp-confiar',
         ])->assertOk();
@@ -149,12 +161,9 @@ class AuthTest extends TestCase
         $loginResp = $this->postJson('/api/login', $this->loginPayload(['fingerprint' => 'fp-no-confiar']));
         $tokenTemporal = $loginResp->json('data.token_temporal');
 
-        CodigoOtp::where('usuario_id', $user->id)->latest()
-            ->update(['codigo' => Hash::make('111111')]);
-
         $this->postJson('/api/2fa/verificar-otp', [
             'token_temporal'      => $tokenTemporal,
-            'codigo'              => '111111',
+            'codigo'              => $this->codigoActual(),
             'confiar_dispositivo' => false,
             'fingerprint'         => 'fp-no-confiar',
         ])->assertOk();
@@ -162,6 +171,100 @@ class AuthTest extends TestCase
         $segundoLogin = $this->postJson('/api/login', $this->loginPayload(['fingerprint' => 'fp-no-confiar']));
         $segundoLogin->assertOk()
             ->assertJsonPath('data.tipo_respuesta', 'requiere_2fa');
+    }
+
+    public function test_codigo_incorrecto_no_emite_token(): void
+    {
+        $this->crearUsuario();
+        $tokenTemporal = $this->postJson('/api/login', $this->loginPayload())->json('data.token_temporal');
+
+        $codigoMalo = $this->codigoActual() === '000000' ? '111111' : '000000';
+        $this->postJson('/api/2fa/verificar-otp', [
+            'token_temporal' => $tokenTemporal,
+            'codigo'         => $codigoMalo,
+        ])->assertStatus(400)->assertJsonPath('data', null);
+    }
+
+    public function test_ya_no_existe_la_ruta_para_entrar_sin_codigo(): void
+    {
+        $this->crearUsuario();
+        $tokenTemporal = $this->postJson('/api/login', $this->loginPayload())->json('data.token_temporal');
+
+        $this->postJson('/api/2fa/continuar-sin-codigo', ['token_temporal' => $tokenTemporal])
+            ->assertNotFound();
+    }
+
+    public function test_usuario_sin_autenticador_debe_configurarlo(): void
+    {
+        $this->crearUsuario(['totp_secret' => null, 'totp_activo' => false]);
+
+        $resp = $this->postJson('/api/login', $this->loginPayload());
+
+        $resp->assertOk()->assertJsonPath('data.tipo_respuesta', 'requiere_configurar_2fa');
+        $this->assertArrayNotHasKey('token', $resp->json('data'));
+    }
+
+    public function test_dispositivo_confiable_no_evita_configurar_autenticador(): void
+    {
+        $user = $this->crearUsuario(['totp_secret' => null, 'totp_activo' => false]);
+        $this->registrarDispositivo($user, 'fp-viejo');
+
+        $this->postJson('/api/login', $this->loginPayload(['fingerprint' => 'fp-viejo']))
+            ->assertJsonPath('data.tipo_respuesta', 'requiere_configurar_2fa');
+    }
+
+    public function test_configurar_autenticador_y_entrar(): void
+    {
+        $user = $this->crearUsuario(['totp_secret' => null, 'totp_activo' => false]);
+        $tokenTemporal = $this->postJson('/api/login', $this->loginPayload())->json('data.token_temporal');
+
+        $config = $this->postJson('/api/2fa/configurar', ['token_temporal' => $tokenTemporal]);
+        $config->assertOk()->assertJsonStructure(['data' => ['secreto', 'qr_svg']]);
+        $secreto = $config->json('data.secreto');
+
+        $resp = $this->postJson('/api/2fa/confirmar-configuracion', [
+            'token_temporal'      => $tokenTemporal,
+            'codigo'              => $this->codigoActual($secreto),
+            'confiar_dispositivo' => true,
+            'fingerprint'         => 'fp-device-new',
+        ]);
+
+        $resp->assertOk()
+            ->assertJsonPath('data.tipo_respuesta', 'login_exitoso')
+            ->assertJsonStructure(['data' => ['token', 'usuario', 'permisos']]);
+
+        $user->refresh();
+        $this->assertTrue((bool) $user->totp_activo);
+        $this->assertSame($secreto, $user->totp_secret);
+
+        // El token temporal ya no sirve para otro intento
+        $this->postJson('/api/2fa/confirmar-configuracion', [
+            'token_temporal' => $tokenTemporal,
+            'codigo'         => $this->codigoActual($secreto),
+        ])->assertStatus(400);
+    }
+
+    public function test_configurar_con_codigo_incorrecto_no_activa(): void
+    {
+        $user = $this->crearUsuario(['totp_secret' => null, 'totp_activo' => false]);
+        $tokenTemporal = $this->postJson('/api/login', $this->loginPayload())->json('data.token_temporal');
+        $secreto = $this->postJson('/api/2fa/configurar', ['token_temporal' => $tokenTemporal])->json('data.secreto');
+
+        $codigoMalo = $this->codigoActual($secreto) === '000000' ? '111111' : '000000';
+        $this->postJson('/api/2fa/confirmar-configuracion', [
+            'token_temporal' => $tokenTemporal,
+            'codigo'         => $codigoMalo,
+        ])->assertStatus(400);
+
+        $this->assertFalse((bool) $user->fresh()->totp_activo);
+    }
+
+    public function test_usuario_con_autenticador_no_puede_reconfigurarlo_desde_el_login(): void
+    {
+        $this->crearUsuario();
+        $tokenTemporal = $this->postJson('/api/login', $this->loginPayload())->json('data.token_temporal');
+
+        $this->postJson('/api/2fa/configurar', ['token_temporal' => $tokenTemporal])->assertStatus(400);
     }
 
     public function test_tres_intentos_fallidos_suspende_cuenta(): void

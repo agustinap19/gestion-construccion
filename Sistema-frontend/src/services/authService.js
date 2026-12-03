@@ -54,24 +54,26 @@ const authService = {
         return response.data;
     },
 
-    continuarSinCodigo: async (tokenTemporal, confiarDispositivo, fingerprint) => {
-        const response = await api.post('/2fa/continuar-sin-codigo', {
+    // Primer ingreso sin autenticador: obtiene el QR (paso 1) y confirma el primer código (paso 2)
+    iniciarConfiguracionTotp: async (tokenTemporal) => {
+        const response = await api.post('/2fa/configurar', { token_temporal: tokenTemporal });
+        return response.data.data;
+    },
+
+    confirmarConfiguracionTotp: async (tokenTemporal, codigo, confiarDispositivo = false, fingerprint = '') => {
+        const response = await api.post('/2fa/confirmar-configuracion', {
             token_temporal: tokenTemporal,
+            codigo,
             confiar_dispositivo: confiarDispositivo,
             fingerprint,
         });
-
-        if (response.data.status === 'success') {
-            const data = response.data.data;
-            if (data.tipo_respuesta === 'login_exitoso') {
-                localStorage.setItem('token', data.token);
-                localStorage.setItem('user', JSON.stringify(data.usuario));
-                localStorage.setItem('permisos', JSON.stringify(data.permisos));
-            }
-            return data;
+        const data = response.data.data;
+        if (data?.tipo_respuesta === 'login_exitoso') {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data.usuario));
+            localStorage.setItem('permisos', JSON.stringify(data.permisos));
         }
-
-        return response.data;
+        return data;
     },
 
     cambiarPasswordPrimerLogin: async (passwordActual, nuevaPassword) => {

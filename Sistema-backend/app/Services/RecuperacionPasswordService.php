@@ -46,7 +46,7 @@ class RecuperacionPasswordService
             'expira_en' => now()->addHour(),
         ]);
 
-        $frontendUrl = rtrim(env('FRONTEND_URL', config('app.url')), '/');
+        $frontendUrl = rtrim(config('app.frontend_url', config('app.url')), '/');
         $urlRecuperacion = "{$frontendUrl}/recuperar-password?token={$tokenStr}&email=" . urlencode($user->email);
 
         Mail::to($user->email)->send(new RecuperacionPasswordMail(

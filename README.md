@@ -32,32 +32,27 @@ Sistema web para gestión de proyectos de construcción desarrollado para CA & K
 - Frontend: https://constructora-cakanagf.lat
 - API: https://api.constructora-cakanagf.lat
 
-## Requisitos para entorno local
+## Entorno local
 
-- Docker Desktop
-- Docker Compose v2
-
-## Levantar en local
+Ver [ARRANQUE-LOCAL.md](ARRANQUE-LOCAL.md). En resumen:
 
 ```bash
-git clone https://github.com/agustinap19/gestion-construccion.git
-cd gestion-construccion
-cp .env.example .env
-# Completar APP_KEY, DB_PASSWORD y credenciales de mail en .env
-docker compose up --build
+cp .env.example .env        # completar APP_KEY, DB_PASSWORD y ADMIN_EMAIL
+docker compose up -d --build
+./sistema.sh sembrar        # roles, permisos y administrador inicial
+./sistema.sh dev            # desarrollo con recarga en caliente
 ```
 
-Frontend disponible en: http://localhost:3000
-Backend API en: http://localhost:8000/api
+Frontend: http://localhost:3000 · API: http://localhost:8000/api · Optimizador: http://localhost:8002/docs
 
-## Usuarios de prueba
+## Acceso
 
-| Rol | Email | Contraseña | Secreto TOTP |
-|-----|-------|------------|--------------|
-| Administrador | admin@prueba.com | Admin123! | JBSWY3DPEHPK3PXP |
-| Usuario regular | user@prueba.com | User123! | KNRW24TMMJQXEZLJ |
+No hay usuarios de prueba. `./sistema.sh sembrar` crea el administrador definido en `ADMIN_EMAIL`; en el primer ingreso pide cambiar la contraseña y configurar el autenticador (Google Authenticator, Authy o FreeOTP) escaneando un código QR.
 
-Configurar en Google Authenticator, Authy o FreeOTP ingresando el secreto manualmente.
+## Documentación
+
+- [FUNCIONAMIENTO_SISTEMA.md](FUNCIONAMIENTO_SISTEMA.md): cómo debe funcionar el sistema (especificación).
+- [PLAN_DE_TRABAJO.md](PLAN_DE_TRABAJO.md): diagnóstico y plan por etapas para llegar a esa especificación.
 
 ## Versiones
 
@@ -79,7 +74,7 @@ docker compose up --build
 - [x] Verificación TOTP con Google Authenticator
 - [x] Checkbox "Confiar en este dispositivo" (30 días)
 - [x] Rutas protegidas con JWT
-- [x] Roles: super_admin, gerente, administrador_proyecto, técnico, almacén
+- [x] Roles: super_admin, gerente, encargado_finanzas, administrador_proyecto, tecnico_campo, encargado_almacen, obrero
 - [x] Gestión de proyectos, contratos y beneficiarios
 - [x] Módulo de almacenes con trazabilidad
 - [x] Reportes exportables en PDF y Excel

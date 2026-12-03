@@ -24,13 +24,24 @@ const EyeIcon = ({ visible }) => (
 );
 
 // ── Modal OTP ─────────────────────────────────────────────────────────────────
-const ModalOtp = ({ tokenTemporal, emailDestino, fingerprint, onExito, onCancelar }) => {
+// modo 'verificar': el usuario ya tiene autenticador. modo 'configurar': primer ingreso, se muestra el QR.
+const ModalOtp = ({ tokenTemporal, fingerprint, modo = 'verificar', onExito, onCancelar }) => {
+    const configurando = modo === 'configurar';
+    const [qr, setQr] = useState(null); // { qr_svg, secreto }
+    const [errorQr, setErrorQr] = useState('');
     const [codigo, setCodigo] = useState(['', '', '', '', '', '']);
     const [confiarDispositivo, setConfiarDispositivo] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const refs = useRef([]);
     const { loginDirecto } = useAuth();
+
+    useEffect(() => {
+        if (!configurando) return;
+        authService.iniciarConfiguracionTotp(tokenTemporal)
+            .then(setQr)
+            .catch(err => setErrorQr(err.response?.data?.message || 'No se pudo generar el código QR.'));
+    }, [configurando, tokenTemporal]);
 
     const handleDigit = (i, val) => {
         const digit = val.replace(/[^0-9]/g, '').slice(-1);
@@ -61,7 +72,9 @@ const ModalOtp = ({ tokenTemporal, emailDestino, fingerprint, onExito, onCancela
         setLoading(true);
         setError('');
         try {
-            const data = await authService.verificarOtp(tokenTemporal, codigoCompleto, confiarDispositivo, fingerprint);
+            const data = configurando
+                ? await authService.confirmarConfiguracionTotp(tokenTemporal, codigoCompleto, confiarDispositivo, fingerprint)
+                : await authService.verificarOtp(tokenTemporal, codigoCompleto, confiarDispositivo, fingerprint);
             if (data.tipo_respuesta === 'login_exitoso') {
                 loginDirecto(data);
                 onExito(data);
@@ -86,11 +99,33 @@ const ModalOtp = ({ tokenTemporal, emailDestino, fingerprint, onExito, onCancela
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                     </div>
-                    <h3 className="text-xl font-bold text-white">Verificación en dos pasos</h3>
+                    <h3 className="text-xl font-bold text-white">
+                        {configurando ? 'Configura tu autenticador' : 'Verificación en dos pasos'}
+                    </h3>
                     <p className="text-slate-400 text-sm mt-1">
-                        Ingresa el código de 6 dígitos de tu app <span className="text-purple-300">Google Authenticator</span>
+                        {configurando
+                            ? 'Escanea el código con Google Authenticator, Authy o FreeOTP e ingresa el código de 6 dígitos que aparece.'
+                            : <>Ingresa el código de 6 dígitos de tu app <span className="text-purple-300">Google Authenticator</span></>}
                     </p>
                 </div>
+
+                {configurando && (
+                    <div className="mb-5 text-center">
+                        {errorQr && <p className="text-sm text-red-400">{errorQr}</p>}
+                        {!qr && !errorQr && <Spinner className="w-6 h-6 mx-auto" />}
+                        {qr && (
+                            <>
+                                <img
+                                    src={`data:image/svg+xml;base64,${qr.qr_svg}`}
+                                    alt="Código QR del autenticador"
+                                    className="w-44 h-44 mx-auto rounded-xl bg-white p-2"
+                                />
+                                <p className="text-xs text-slate-500 mt-3">¿No puedes escanear? Ingresa esta clave manualmente:</p>
+                                <code className="block mt-1 text-sm text-purple-300 tracking-wider break-all select-all">{qr.secreto}</code>
+                            </>
+                        )}
+                    </div>
+                )}
 
                 <div className="flex justify-center gap-2 mb-5" onPaste={handlePaste}>
                     {codigo.map((d, i) => (
@@ -128,10 +163,10 @@ const ModalOtp = ({ tokenTemporal, emailDestino, fingerprint, onExito, onCancela
 
                 <button
                     onClick={verificar}
-                    disabled={codigoCompleto.length < 6 || loading}
+                    disabled={codigoCompleto.length < 6 || loading || (configurando && !qr)}
                     className="w-full h-11 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_15px_rgba(139,92,246,0.4)] disabled:opacity-50 disabled:hover:translate-y-0 flex items-center justify-center gap-2 mb-3"
                 >
-                    {loading ? <><Spinner className="w-4 h-4" /> Verificando...</> : 'Verificar código'}
+                    {loading ? <><Spinner className="w-4 h-4" /> Verificando...</> : (configurando ? 'Activar y entrar' : 'Verificar código')}
                 </button>
 
                 <div className="flex justify-between items-center">
@@ -244,7 +279,7 @@ const Login = () => {
     const [shake, setShake] = useState(false);
 
     // Estado OTP
-    const [otpData, setOtpData] = useState(null); // { tokenTemporal, emailDestino, fingerprint }
+    const [otpData, setOtpData] = useState(null); // { tokenTemporal, fingerprint, modo }
     // Estado recuperar password
     const [mostrarRecuperar, setMostrarRecuperar] = useState(false);
 
@@ -267,11 +302,11 @@ const Login = () => {
             const fingerprint = await obtenerFingerprint();
             const res = await login(email, password, fingerprint);
 
-            if (res.tipo_respuesta === 'requiere_2fa') {
+            if (res.tipo_respuesta === 'requiere_2fa' || res.tipo_respuesta === 'requiere_configurar_2fa') {
                 setOtpData({
                     tokenTemporal: res.token_temporal,
-                    emailDestino: res.email_destino,
                     fingerprint,
+                    modo: res.tipo_respuesta === 'requiere_configurar_2fa' ? 'configurar' : 'verificar',
                 });
             } else if (res.tipo_respuesta === 'login_exitoso') {
                 toast.success('Sesión iniciada correctamente');
@@ -416,8 +451,8 @@ const Login = () => {
             {otpData && (
                 <ModalOtp
                     tokenTemporal={otpData.tokenTemporal}
-                    emailDestino={otpData.emailDestino}
                     fingerprint={otpData.fingerprint}
+                    modo={otpData.modo}
                     onExito={handleOtpExito}
                     onCancelar={() => setOtpData(null)}
                 />

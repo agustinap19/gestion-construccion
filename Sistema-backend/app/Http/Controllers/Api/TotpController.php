@@ -5,11 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\TotpService;
 use Illuminate\Http\Request;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
+use Illuminate\Support\Facades\Cache;
 
+/**
+ * Reconfiguración del autenticador por un usuario ya autenticado (por ejemplo, al cambiar de celular).
+ * La API usa tokens sin sesión, así que el secreto pendiente se guarda en caché por usuario.
+ */
 class TotpController extends Controller
 {
     public function __construct(protected TotpService $totpService) {}
@@ -19,21 +20,12 @@ class TotpController extends Controller
         $user    = $request->user();
         $secreto = $this->totpService->generarSecreto();
 
-        session(['totp_secret_pendiente' => $secreto]);
-
-        $url = $this->totpService->generarQrUrl($user, $secreto);
-
-        $renderer = new ImageRenderer(
-            new RendererStyle(200),
-            new SvgImageBackEnd()
-        );
-        $writer  = new Writer($renderer);
-        $qrSvg   = $writer->writeString($url);
+        Cache::put($this->clave($user->id), $secreto, now()->addMinutes(10));
 
         return response()->json([
             'secreto' => $secreto,
-            'qr_svg'  => base64_encode($qrSvg),
-            'mensaje' => 'Escanea el QR con Google Authenticator y confirma con un código',
+            'qr_svg'  => $this->totpService->generarQrSvg($user, $secreto),
+            'mensaje' => 'Escanea el QR con tu app autenticadora y confirma con un código',
         ]);
     }
 
@@ -42,10 +34,10 @@ class TotpController extends Controller
         $request->validate(['codigo' => 'required|digits:6']);
 
         $user    = $request->user();
-        $secreto = session('totp_secret_pendiente');
+        $secreto = Cache::get($this->clave($user->id));
 
         if (!$secreto) {
-            return response()->json(['error' => 'No hay configuración TOTP pendiente'], 400);
+            return response()->json(['error' => 'No hay configuración pendiente o expiró. Genera un nuevo QR.'], 400);
         }
 
         if (!$this->totpService->verificarCodigo($secreto, $request->codigo)) {
@@ -53,9 +45,9 @@ class TotpController extends Controller
         }
 
         $this->totpService->activarTotp($user, $secreto);
-        session()->forget('totp_secret_pendiente');
+        Cache::forget($this->clave($user->id));
 
-        return response()->json(['mensaje' => 'TOTP activado correctamente']);
+        return response()->json(['mensaje' => 'Autenticador actualizado correctamente']);
     }
 
     public function estado(Request $request)
@@ -66,5 +58,10 @@ class TotpController extends Controller
             'totp_activo'      => $user->totp_activo,
             'totp_activado_en' => $user->totp_activado_en,
         ]);
+    }
+
+    private function clave(int $userId): string
+    {
+        return 'totp_reconfigurar:' . $userId;
     }
 }

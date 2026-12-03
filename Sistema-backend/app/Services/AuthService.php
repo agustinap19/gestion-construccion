@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CodigoOtp;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -94,6 +95,17 @@ class AuthService
             ];
         }
 
+        // Sin autenticador configurado: se exige configurarlo antes de entrar.
+        if (!$user->totp_activo || !$user->totp_secret) {
+            $tokenTemporal = $this->crearSesionTotp($user, $fingerprint, $request->userAgent() ?? '', $request->ip());
+            $this->auditoria->registrarIntento($email, true, 'pendiente_configurar_totp', $request);
+
+            return [
+                'tipo_respuesta' => 'requiere_configurar_2fa',
+                'token_temporal' => $tokenTemporal,
+            ];
+        }
+
         if ($this->dispositivoService->esDispositivoConfiable($user->id, $fingerprint)) {
             $this->dispositivoService->actualizarUltimoUso($user->id, $fingerprint);
             $this->auditoria->registrarIntento($email, true, null, $request);
@@ -167,19 +179,48 @@ class AuthService
         ];
     }
 
-    public function continuarSinCodigo(string $tokenTemporal, bool $confiarDispositivo, string $fingerprint, Request $request): array
+    /**
+     * Paso 1 de la configuración del autenticador en el primer ingreso:
+     * genera un secreto pendiente (10 min) y devuelve el QR para escanearlo.
+     */
+    public function iniciarConfiguracionTotp(string $tokenTemporal): array
     {
-        $otp = CodigoOtp::where('token_temporal', $tokenTemporal)
-            ->where('usado', false)
-            ->where('expira_en', '>', now())
-            ->first();
+        $pendiente = $this->obtenerSesionPendiente($tokenTemporal);
+        $user      = User::findOrFail($pendiente->usuario_id);
 
-        if (!$otp) {
-            throw new \Exception('Sesión inválida o expirada. Por favor inicia sesión nuevamente.');
+        if ($user->totp_activo && $user->totp_secret) {
+            throw new \Exception('El autenticador ya está configurado. Inicia sesión con tu código.');
         }
 
-        $user = User::findOrFail($otp->usuario_id);
-        $otp->update(['usado' => true]);
+        $secreto = $this->totpService->generarSecreto();
+        Cache::put($this->claveSecretoPendiente($tokenTemporal), $secreto, $pendiente->expira_en);
+
+        return [
+            'secreto' => $secreto,
+            'qr_svg'  => $this->totpService->generarQrSvg($user, $secreto),
+        ];
+    }
+
+    /**
+     * Paso 2: confirma el primer código del autenticador, lo activa e inicia la sesión.
+     */
+    public function confirmarConfiguracionTotp(string $tokenTemporal, string $codigo, bool $confiarDispositivo, string $fingerprint, Request $request): array
+    {
+        $pendiente = $this->obtenerSesionPendiente($tokenTemporal);
+        $secreto   = Cache::get($this->claveSecretoPendiente($tokenTemporal));
+
+        if (!$secreto) {
+            throw new \Exception('La configuración expiró. Vuelve a generar el código QR.');
+        }
+
+        if (!$this->totpService->verificarCodigo($secreto, $codigo)) {
+            throw new \Exception('Código incorrecto. Revisa que la hora de tu celular sea correcta.');
+        }
+
+        $user = User::findOrFail($pendiente->usuario_id);
+        $this->totpService->activarTotp($user, $secreto);
+        Cache::forget($this->claveSecretoPendiente($tokenTemporal));
+        $pendiente->update(['usado' => true]);
 
         if ($confiarDispositivo && $fingerprint) {
             $this->dispositivoService->registrarDispositivo(
@@ -191,7 +232,7 @@ class AuthService
         }
 
         $user->update(['ultimo_acceso' => now()]);
-        $this->auditoria->registrarIntento($user->email, true, '2fa_completado', $request);
+        $this->auditoria->registrarIntento($user->email, true, 'totp_configurado', $request);
 
         $token = $user->createToken('auth_token', ['*'], now()->addHours(8))->plainTextToken;
         $user->load('rol');
@@ -208,6 +249,25 @@ class AuthService
     public function logout(User $user): void
     {
         $user->currentAccessToken()->delete();
+    }
+
+    private function obtenerSesionPendiente(string $tokenTemporal): CodigoOtp
+    {
+        $pendiente = CodigoOtp::where('token_temporal', $tokenTemporal)
+            ->where('usado', false)
+            ->where('expira_en', '>', now())
+            ->first();
+
+        if (!$pendiente) {
+            throw new \Exception('Sesión de verificación inválida o expirada. Inicia sesión nuevamente.');
+        }
+
+        return $pendiente;
+    }
+
+    private function claveSecretoPendiente(string $tokenTemporal): string
+    {
+        return 'totp_pendiente:' . $tokenTemporal;
     }
 
     private function crearSesionTotp(User $user, string $fingerprint, string $userAgent, string $ip): string

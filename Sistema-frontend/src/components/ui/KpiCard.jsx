@@ -2,7 +2,8 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { LineChart, Line, ResponsiveContainer } from 'recharts';
 
-export default function KpiCard({ title, value, subtitle, icon, color = "violet" }) {
+/** `serie`: valores reales opcionales para la mini-gráfica (si no hay, no se dibuja). */
+export default function KpiCard({ title, value, subtitle, icon, color = "violet", serie = [] }) {
     // Definimos esquemas de color
     const colorClasses = {
         violet: "from-violet-500/10 to-purple-500/5 border-violet-500/20 text-violet-400",
@@ -24,8 +25,7 @@ export default function KpiCard({ title, value, subtitle, icon, color = "violet"
         red: "#f87171"
     };
 
-    // Datos falsos para el sparkline si no hay chartData pero queremos el efecto
-    const sparklineData = Array.from({length: 10}, () => ({ value: Math.random() * 100 }));
+    const sparklineData = serie.map((value) => ({ value }));
 
     return (
         <motion.div 
@@ -47,6 +47,7 @@ export default function KpiCard({ title, value, subtitle, icon, color = "violet"
                             <p className="text-xs text-white/40 mt-1 font-medium">{subtitle}</p>
                         )}
                     </div>
+                    {sparklineData.length > 1 && (
                     <div className="w-20 h-10 opacity-70">
                         <LineChart width={80} height={40} data={sparklineData}>
                             <Line 
@@ -59,6 +60,7 @@ export default function KpiCard({ title, value, subtitle, icon, color = "violet"
                             />
                         </LineChart>
                     </div>
+                    )}
                 </div>
             </div>
 

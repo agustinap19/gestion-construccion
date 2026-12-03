@@ -38,7 +38,8 @@ use App\Http\Controllers\Api\ActaEntregaController;
 // ── Auth pública ─────────────────────────────────────────────────────────────
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/2fa/verificar-otp', [AuthController::class, 'verificarOtp']);
-Route::post('/2fa/continuar-sin-codigo', [AuthController::class, 'continuarSinCodigo']);
+Route::post('/2fa/configurar', [AuthController::class, 'iniciarConfiguracionTotp'])->middleware('throttle:10,1');
+Route::post('/2fa/confirmar-configuracion', [AuthController::class, 'confirmarConfiguracionTotp'])->middleware('throttle:10,1');
 
 Route::prefix('recuperacion')->group(function () {
     Route::post('/solicitar', [RecuperacionPasswordController::class, 'solicitar'])->middleware('throttle:6,1');

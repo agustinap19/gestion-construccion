@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotificaciones } from '../../context/NotificacionContext';
 import {
-    Home, Bell, Briefcase, Package, Warehouse, Truck, Users,
+    Home, Bell, Landmark, UserCheck, Briefcase, Package, Warehouse, Truck, Users,
     Shield, FileText, LogOut, Settings, User, Sun, Moon,
     Pin, PinOff, BookOpen, Wrench
 } from '../icons/Icons';
@@ -45,6 +45,9 @@ const Sidebar = ({ isOpenMobile, setIsOpenMobile }) => {
             title: 'Operativo',
             items: [
                 { id: 'proyectos', label: 'Proyectos', icon: Briefcase, path: '/dashboard/proyectos' },
+                ...(hasPermission('clientes.ver') ? [{ id: 'clientes', label: 'Clientes', icon: User, path: '/dashboard/clientes' }] : []),
+                ...(hasPermission('entidades.ver') ? [{ id: 'entidades', label: 'Entidades estatales', icon: Landmark, path: '/dashboard/entidades-estatales' }] : []),
+                ...(hasPermission('beneficiarios.ver') ? [{ id: 'beneficiarios', label: 'Beneficiarios', icon: UserCheck, path: '/dashboard/beneficiarios' }] : []),
                 ...(hasPermission('materiales.ver') ? [{ id: 'materiales', label: 'Materiales', icon: Package, path: '/dashboard/materiales' }] : []),
                 ...(hasPermission('almacenes.ver') ? [{ id: 'almacenes', label: 'Almacenes', icon: Warehouse, path: '/dashboard/almacenes' }] : []),
                 ...(hasPermission('biblioteca_constructiva.ver') ? [{ id: 'biblioteca', label: 'Biblioteca', icon: BookOpen, path: '/dashboard/biblioteca-constructiva' }] : []),
